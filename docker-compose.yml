@@ -1,0 +1,37 @@
+version: "3.9"
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      PROCESSING_WAIT_SECONDS: "0"
+    depends_on:
+      - redis
+    command: ["python", "bot.py"]
+    volumes:
+      - ./memes.db:/app/memes.db
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    depends_on:
+      - redis
+    command: ["celery", "-A", "celery_app.celery_app", "worker", "--loglevel=INFO"]
+    volumes:
+      - ./memes.db:/app/memes.db
